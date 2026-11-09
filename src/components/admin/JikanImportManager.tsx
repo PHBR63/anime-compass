@@ -52,6 +52,7 @@ export function JikanImportManager() {
     : execucao?.status === "queued" ? "Execução autônoma na fila"
     : execucao?.status === "paused" ? "Execução autônoma pausada · progresso salvo"
     : execucao?.status === "failed" ? "Execução interrompida · requer retomada administrativa"
+    : execucao?.status === "completed" && incompleta ? "Última execução autônoma concluída · varredura atual incompleta"
     : execucao?.status === "completed" ? "Atualização autônoma concluída"
     : ocupada ? "Importação anterior em andamento · preservada"
     : incompleta ? "Progresso anterior salvo · disponível para retomada autônoma"

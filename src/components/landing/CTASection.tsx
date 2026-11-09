@@ -39,7 +39,7 @@ export const CTASection = () => {
 
           {/* Subtítulo */}
           <p className="text-muted-foreground text-sm md:text-lg mb-8 md:mb-10 max-w-md md:max-w-xl mx-auto px-2 font-zen">
-            Junte-se a milhares de otakus que já estão usando o AniCheck para acompanhar seus animes favoritos.
+            Monte sua lista, acompanhe seus episódios e encontre o próximo anime para assistir.
           </p>
 
           {/* CTA Button com estilo torii */}

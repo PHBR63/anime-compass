@@ -161,9 +161,6 @@ export function Sidebar() {
                   <p className="font-medium text-sm truncate">
                     {profile?.display_name || profile?.username || 'Usuário'}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {user.email}
-                  </p>
                 </div>
               </div>
             </div>

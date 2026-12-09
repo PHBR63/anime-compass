@@ -1,4 +1,5 @@
 import { SelectableAnimeListItem } from './SelectableAnimeListItem';
+import type { TituloAlternativo } from '@/lib/listSearch';
 import type { Database } from '@/integrations/supabase/types';
 
 type AnimeEntry = Database['public']['Tables']['anime_entries']['Row'];
@@ -8,6 +9,8 @@ interface SelectableAnimeListProps {
   isSelectionMode: boolean;
   selectedIds: string[];
   onSelectionChange: (ids: string[]) => void;
+  // Título alternativo (inglês/japonês) que fez cada anime entrar na busca
+  alternativos?: Map<string, TituloAlternativo>;
 }
 
 /**
@@ -18,6 +21,7 @@ export function SelectableAnimeList({
   isSelectionMode,
   selectedIds,
   onSelectionChange,
+  alternativos,
 }: SelectableAnimeListProps) {
   // Handler para alternar seleção de um item
   const handleToggleSelect = (id: string) => {
@@ -37,6 +41,7 @@ export function SelectableAnimeList({
           isSelectionMode={isSelectionMode}
           isSelected={selectedIds.includes(entry.id)}
           onSelectToggle={handleToggleSelect}
+          alternativo={alternativos?.get(entry.id)}
         />
       ))}
     </div>

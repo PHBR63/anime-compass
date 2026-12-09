@@ -11,6 +11,9 @@ export interface CatalogMeta {
   studios: string[];
   type: string | null;
   year: number | null;
+  // Títulos oficiais usados na busca multilíngue da Minha Lista
+  titleEnglish: string | null;
+  titleJapanese: string | null;
 }
 
 type JsonNamed = { name?: string } | null | undefined;
@@ -39,7 +42,7 @@ export function useEntriesCatalogMeta(malIds: number[]) {
         const chunk = uniqueIds.slice(i, i + CHUNK);
         const { data, error } = await supabase
           .from('anime_catalog')
-          .select('mal_id, genres, studios, type, year')
+          .select('mal_id, genres, studios, type, year, title_english, title_japanese')
           .in('mal_id', chunk);
 
         if (error) throw error;
@@ -60,6 +63,8 @@ export function useEntriesCatalogMeta(malIds: number[]) {
             studios,
             type: (row.type as string | null) ?? null,
             year: (row.year as number | null) ?? null,
+            titleEnglish: (row.title_english as string | null) ?? null,
+            titleJapanese: (row.title_japanese as string | null) ?? null,
           });
         });
       }

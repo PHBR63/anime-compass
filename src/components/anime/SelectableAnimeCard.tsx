@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { AnimeDetailModal } from './AnimeDetailModal';
 import { useUpdateAnimeEntry, useDeleteAnimeEntry } from '@/hooks/useAnimeEntries';
+import type { TituloAlternativo } from '@/lib/listSearch';
 import type { Database } from '@/integrations/supabase/types';
 import { cn } from '@/lib/utils';
 
@@ -50,6 +51,8 @@ interface SelectableAnimeCardProps {
   isSelectionMode: boolean;
   isSelected: boolean;
   onSelectToggle: (id: string) => void;
+  // Título alternativo (inglês/japonês) que fez o anime entrar na busca
+  alternativo?: TituloAlternativo | null;
 }
 
 /**
@@ -59,7 +62,8 @@ export function SelectableAnimeCard({
   entry, 
   isSelectionMode, 
   isSelected, 
-  onSelectToggle 
+  onSelectToggle,
+  alternativo
 }: SelectableAnimeCardProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const updateEntry = useUpdateAnimeEntry();
@@ -219,6 +223,13 @@ export function SelectableAnimeCard({
             <h3 className="font-semibold text-sm line-clamp-2 text-foreground drop-shadow-lg">
               {entry.title}
             </h3>
+
+            {/* Título alternativo que motivou o resultado da busca */}
+            {alternativo && (
+              <p className="text-[11px] leading-tight text-muted-foreground line-clamp-1">
+                {alternativo.rotulo}: {alternativo.valor}
+              </p>
+            )}
             
             {/* Progresso */}
             <div className="space-y-1">

@@ -11,6 +11,7 @@ import { ListsSection } from '@/components/lists/ListsSection';
 import { SessionExpiredCard, isSessionExpiredError } from '@/components/ui/SessionExpiredCard';
 import { useAnimeEntries } from '@/hooks/useAnimeEntries';
 import { useEntriesCatalogMeta } from '@/hooks/useEntriesCatalogMeta';
+import { corresponderTitulo, type TituloAlternativo } from '@/lib/listSearch';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -22,6 +23,7 @@ import { ToriiDivider } from '@/components/decorative';
 import type { Database } from '@/integrations/supabase/types';
 
 type AnimeStatus = Database['public']['Enums']['anime_status'];
+type AnimeEntry = Database['public']['Tables']['anime_entries']['Row'];
 type ViewMode = 'grid' | 'list';
 
 // Valores padrão para filtros e ordenação
@@ -63,9 +65,10 @@ export default function MyList() {
   );
   const { metaMap, options } = useEntriesCatalogMeta(malIds);
 
-  // Filtrar e ordenar entradas
-  const filteredEntries = useMemo(() => {
-    if (!entries) return [];
+  // Filtrar e ordenar entradas; guarda também o título alternativo que motivou o match
+  const busca = useMemo((): { entries: AnimeEntry[]; alternativos: Map<string, TituloAlternativo> } => {
+    const alternativos = new Map<string, TituloAlternativo>();
+    if (!entries) return { entries: [], alternativos };
     
     let result = entries.filter(e => !e.is_archived);
     
@@ -74,12 +77,14 @@ export default function MyList() {
       result = result.filter(e => e.status === activeStatus);
     }
     
-    // Filtro por busca
+    // Filtro por busca: título principal, título em inglês ou título em japonês
     if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      result = result.filter(e => 
-        e.title.toLowerCase().includes(query)
-      );
+      result = result.filter(e => {
+        const resultado = corresponderTitulo(e, metaMap.get(e.mal_id) ?? null, searchQuery);
+        if (!resultado.corresponde) return false;
+        if (resultado.tituloAlternativo) alternativos.set(e.id, resultado.tituloAlternativo);
+        return true;
+      });
     }
 
     // Filtros avançados
@@ -154,8 +159,10 @@ export default function MyList() {
       return sort.direction === 'asc' ? comparison : -comparison;
     });
     
-    return result;
+    return { entries: result, alternativos };
   }, [entries, activeStatus, searchQuery, filters, sort, metaMap]);
+
+  const filteredEntries = busca.entries;
 
   // Contadores por status
   const statusCounts = useMemo(() => {
@@ -309,11 +316,24 @@ export default function MyList() {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Buscar animes..."
+                placeholder="Buscar por título em português, inglês ou japonês"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-secondary/50 border-border/50"
+                className="pl-10 pr-10 bg-secondary/50 border-border/50"
               />
+              {searchQuery && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Limpar busca"
+                  title="Limpar busca"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
             </div>
             
             {/* View mode toggle e filtros avançados */}
@@ -393,6 +413,7 @@ export default function MyList() {
             isSelectionMode={isSelectionMode}
             selectedIds={selectedIds}
             onSelectionChange={setSelectedIds}
+            alternativos={busca.alternativos}
           />
         ) : (
           isSelectionMode ? (
@@ -401,11 +422,12 @@ export default function MyList() {
               isSelectionMode={isSelectionMode}
               selectedIds={selectedIds}
               onSelectionChange={setSelectedIds}
+              alternativos={busca.alternativos}
             />
           ) : (
             <div className="space-y-3">
               {filteredEntries.map(entry => (
-                <AnimeListItem key={entry.id} entry={entry} />
+                <AnimeListItem key={entry.id} entry={entry} alternativo={busca.alternativos.get(entry.id)} />
               ))}
             </div>
           )

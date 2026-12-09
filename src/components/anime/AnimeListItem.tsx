@@ -14,6 +14,7 @@ import { SyncPendingBadge } from './SyncPendingBadge';
 import { LazyImage } from '@/components/ui/lazy-image';
 import { useUpdateAnimeEntry, useDeleteAnimeEntry } from '@/hooks/useAnimeEntries';
 import { usePendingSync } from '@/hooks/usePendingSync';
+import type { TituloAlternativo } from '@/lib/listSearch';
 import type { Database } from '@/integrations/supabase/types';
 import { cn } from '@/lib/utils';
 
@@ -50,12 +51,14 @@ const statusColors: Record<AnimeStatus, { bg: string; text: string; border: stri
 interface AnimeListItemProps {
   entry: AnimeEntry;
   onClick?: () => void;
+  // Título alternativo (inglês/japonês) que fez o anime entrar na busca
+  alternativo?: TituloAlternativo | null;
 }
 
 /**
  * Item de anime em formato de lista (horizontal)
  */
-export function AnimeListItem({ entry, onClick }: AnimeListItemProps) {
+export function AnimeListItem({ entry, onClick, alternativo }: AnimeListItemProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [showSpoiler, setShowSpoiler] = useState(false);
   const updateEntry = useUpdateAnimeEntry();
@@ -98,6 +101,12 @@ export function AnimeListItem({ entry, onClick }: AnimeListItemProps) {
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="font-semibold text-sm line-clamp-1">{entry.title}</h3>
+              {/* Título alternativo que motivou o resultado da busca */}
+              {alternativo && (
+                <p className="text-[11px] leading-tight text-muted-foreground line-clamp-1">
+                  {alternativo.rotulo}: {alternativo.valor}
+                </p>
+              )}
               <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Tv className="h-3 w-3" />

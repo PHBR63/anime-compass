@@ -5,6 +5,7 @@ import { LazyImage } from '@/components/ui/lazy-image';
 import { SyncPendingBadge } from './SyncPendingBadge';
 import { AnimeDetailModal } from './AnimeDetailModal';
 import { usePendingSync } from '@/hooks/usePendingSync';
+import type { TituloAlternativo } from '@/lib/listSearch';
 import type { Database } from '@/integrations/supabase/types';
 import { cn } from '@/lib/utils';
 
@@ -43,6 +44,8 @@ interface SelectableAnimeListItemProps {
   isSelectionMode: boolean;
   isSelected: boolean;
   onSelectToggle: (id: string) => void;
+  // Título alternativo (inglês/japonês) que fez o anime entrar na busca
+  alternativo?: TituloAlternativo | null;
 }
 
 /**
@@ -52,7 +55,8 @@ export function SelectableAnimeListItem({
   entry, 
   isSelectionMode, 
   isSelected, 
-  onSelectToggle 
+  onSelectToggle,
+  alternativo
 }: SelectableAnimeListItemProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [showSpoiler, setShowSpoiler] = useState(false);
@@ -124,6 +128,12 @@ export function SelectableAnimeListItem({
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="font-semibold text-sm line-clamp-1">{entry.title}</h3>
+              {/* Título alternativo que motivou o resultado da busca */}
+              {alternativo && (
+                <p className="text-[11px] leading-tight text-muted-foreground line-clamp-1">
+                  {alternativo.rotulo}: {alternativo.valor}
+                </p>
+              )}
               <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Tv className="h-3 w-3" />

@@ -1,8 +1,9 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { toast } from 'sonner';
 import { Search, Grid, List as ListIcon, Plus, Edit, X, ListChecks } from 'lucide-react';
 import { SelectableAnimeGrid } from '@/components/anime/SelectableAnimeGrid';
 import { SelectableAnimeList } from '@/components/anime/SelectableAnimeList';
-import { AnimeListItem } from '@/components/anime/AnimeListItem';
+import { AnimeDetailModal } from '@/components/anime/AnimeDetailModal';
 import { BulkActionsBar } from '@/components/anime/BulkActionsBar';
 import { BulkEditBanner } from '@/components/anime/BulkEditBanner';
 import { StatusFilter } from '@/components/anime/StatusFilter';
@@ -11,6 +12,9 @@ import { ListsSection } from '@/components/lists/ListsSection';
 import { SessionExpiredCard, isSessionExpiredError } from '@/components/ui/SessionExpiredCard';
 import { useAnimeEntries } from '@/hooks/useAnimeEntries';
 import { useEntriesCatalogMeta } from '@/hooks/useEntriesCatalogMeta';
+import { useLastProgressMap } from '@/hooks/useLastProgressMap';
+import { useAuth } from '@/hooks/useAuth';
+import { compararEntradas, contarPorStatus, resumirLista, separarSelecao, lerPreferencias } from '@/lib/myListLogic';
 import { corresponderTitulo, type TituloAlternativo } from '@/lib/listSearch';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -43,6 +47,16 @@ const defaultSort: SortOptions = {
   direction: 'desc',
 };
 
+// Situações do catálogo consideradas "em exibição"
+const STATUS_EM_EXIBICAO = new Set(['Airing', 'Currently Airing']);
+
+/** Indica se algum filtro (busca, status ou avançado) está ativo. */
+function temFiltroAtivo(busca: string, status: string, f: FilterOptions) {
+  return !!busca || status !== 'all' || f.onlyFavorites || f.minRating > 0 || f.hasNotes ||
+    f.selectedGenres.length > 0 || f.selectedStudios.length > 0 || f.selectedTypes.length > 0 ||
+    f.yearFrom !== null || f.yearTo !== null;
+}
+
 /**
  * Página Minha Lista - Gerenciamento de animes do usuário
  * Com estética oriental (SakuraPetals, WavePattern, NeonText)
@@ -52,18 +66,46 @@ export default function MyList() {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [isSelectionMode, setIsSelectionMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  // Seleção guardada em Set: verificar se um card está selecionado custa O(1)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [filters, setFilters] = useState<FilterOptions>(defaultFilters);
   const [sort, setSort] = useState<SortOptions>(defaultSort);
-  
+  // Anime aberto na janela de detalhes única da página
+  const [animeAberto, setAnimeAberto] = useState<AnimeEntry | null>(null);
+
+  const { user } = useAuth();
   const { data: entries, isLoading, error } = useAnimeEntries();
+
+  // Preferências da tela (grade/lista, status, ordenação e filtros) por conta; a busca não é salva
+  const chavePrefs = user ? `minha-lista-prefs:${user.id}` : null;
+  const prefsCarregadas = useRef(false);
+  useEffect(() => {
+    if (!chavePrefs || prefsCarregadas.current) return;
+    prefsCarregadas.current = true;
+    const p = lerPreferencias(localStorage.getItem(chavePrefs), {
+      viewMode: 'grid', status: 'all', sortBy: defaultSort.sortBy, direction: defaultSort.direction, filters: defaultFilters,
+    });
+    setViewMode(p.viewMode);
+    setActiveStatus(p.status as AnimeStatus | 'all');
+    setSort({ sortBy: p.sortBy, direction: p.direction });
+    setFilters(p.filters);
+  }, [chavePrefs]);
+  useEffect(() => {
+    if (!chavePrefs || !prefsCarregadas.current) return;
+    localStorage.setItem(chavePrefs, JSON.stringify({
+      viewMode, status: activeStatus, sortBy: sort.sortBy, direction: sort.direction, filters,
+    }));
+  }, [chavePrefs, viewMode, activeStatus, sort, filters]);
+
+  // Histórico de episódios: só é buscado quando a ordenação "Último episódio" está ativa
+  const { mapa: ultimoProgresso } = useLastProgressMap(sort.sortBy === 'last_progress');
 
   // Metadados do catálogo (gêneros, estúdios, tipo, ano) para os animes da lista
   const malIds = useMemo(
     () => (entries ?? []).map((e) => e.mal_id).filter((id): id is number => typeof id === 'number'),
     [entries]
   );
-  const { metaMap, options } = useEntriesCatalogMeta(malIds);
+  const { metaMap, options, isLoading: metaCarregando, isError: metaFalhou } = useEntriesCatalogMeta(malIds);
 
   // Filtrar e ordenar entradas; guarda também o título alternativo que motivou o match
   const busca = useMemo((): { entries: AnimeEntry[]; alternativos: Map<string, TituloAlternativo> } => {
@@ -106,7 +148,8 @@ export default function MyList() {
       filters.yearFrom !== null ||
       filters.yearTo !== null;
 
-    if (needsMeta) {
+    // Enquanto os metadados carregam, não filtra por eles (evita esvaziar a tela por engano)
+    if (needsMeta && !metaCarregando) {
       result = result.filter((e) => {
         const meta = metaMap.get(e.mal_id);
         if (!meta) return false;
@@ -132,60 +175,71 @@ export default function MyList() {
       });
     }
 
-    // Ordenação
-    result.sort((a, b) => {
-      let comparison = 0;
-      
-      switch (sort.sortBy) {
-        case 'title':
-          comparison = a.title.localeCompare(b.title);
-          break;
-        case 'rating':
-          comparison = (a.rating || 0) - (b.rating || 0);
-          break;
-        case 'progress':
-          const progressA = a.total_episodes ? (a.episodes_watched || 0) / a.total_episodes : 0;
-          const progressB = b.total_episodes ? (b.episodes_watched || 0) / b.total_episodes : 0;
-          comparison = progressA - progressB;
-          break;
-        case 'updated':
-          comparison = new Date(a.updated_at).getTime() - new Date(b.updated_at).getTime();
-          break;
-        case 'added':
-          comparison = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-          break;
-      }
-      
-      return sort.direction === 'asc' ? comparison : -comparison;
-    });
-    
+    // Ordenação (regras em myListLogic)
+    const ctx = {
+      emExibicao: (e: { id: string }) => {
+        const entrada = e as AnimeEntry;
+        return STATUS_EM_EXIBICAO.has(metaMap.get(entrada.mal_id)?.status ?? '');
+      },
+      ultimoProgresso,
+    };
+    result.sort((a, b) => compararEntradas(a, b, sort.sortBy, sort.direction, ctx));
+
     return { entries: result, alternativos };
-  }, [entries, activeStatus, searchQuery, filters, sort, metaMap]);
+  }, [entries, activeStatus, searchQuery, filters, sort, metaMap, metaCarregando, ultimoProgresso]);
 
   const filteredEntries = busca.entries;
 
-  // Contadores por status
-  const statusCounts = useMemo(() => {
-    if (!entries) return {
-      all: 0,
-      watching: 0,
-      completed: 0,
-      paused: 0,
-      dropped: 0,
-      not_started: 0,
-    };
+  // Contadores por status (uma única passagem)
+  const statusCounts = useMemo(() => contarPorStatus(entries ?? []), [entries]);
 
-    const nonArchived = entries.filter(e => !e.is_archived);
-    
-    return {
-      all: nonArchived.length,
-      watching: nonArchived.filter(e => e.status === 'watching').length,
-      completed: nonArchived.filter(e => e.status === 'completed').length,
-      paused: nonArchived.filter(e => e.status === 'paused').length,
-      dropped: nonArchived.filter(e => e.status === 'dropped').length,
-      not_started: nonArchived.filter(e => e.status === 'not_started').length,
-    };
-  }, [entries]);
+  // Resumo do resultado filtrado: quantidade, episódios assistidos e média
+  const resumo = useMemo(() => resumirLista(filteredEntries), [filteredEntries]);
+
+  const filtrosAtivos = temFiltroAtivo(searchQuery, activeStatus, filters);
+  const aguardandoMeta = metaCarregando && (
+    filters.selectedGenres.length > 0 || filters.selectedStudios.length > 0 ||
+    filters.selectedTypes.length > 0 || filters.yearFrom !== null || filters.yearTo !== null
+  );
+
+  // Ao mudar filtros na edição em massa, desmarca quem saiu da tela e avisa quais foram
+  useEffect(() => {
+    if (!isSelectionMode || selectedIds.size === 0 || aguardandoMeta) return;
+    const visiveis = new Set(filteredEntries.map((e) => e.id));
+    const { mantidos, ocultos } = separarSelecao(selectedIds, visiveis);
+    if (ocultos.length === 0) return;
+    setSelectedIds(mantidos);
+    const titulos = ocultos.map((id) => entries?.find((e) => e.id === id)?.title).filter(Boolean) as string[];
+    const lista = titulos.slice(0, 3).join(', ') + (titulos.length > 3 ? ` e mais ${titulos.length - 3}` : '');
+    toast.info(`${ocultos.length} anime${ocultos.length > 1 ? 's saíram' : ' saiu'} do filtro e ${ocultos.length > 1 ? 'foram desmarcados' : 'foi desmarcado'}`, {
+      description: lista,
+    });
+  }, [filteredEntries, isSelectionMode, selectedIds, aguardandoMeta, entries]);
+
+  // Alterna a seleção de um anime (estável para não re-renderizar todos os cards)
+  const handleToggle = useCallback((id: string) => {
+    setSelectedIds((atual) => {
+      const novo = new Set(atual);
+      if (novo.has(id)) novo.delete(id); else novo.add(id);
+      return novo;
+    });
+  }, []);
+
+  // Abre a janela de detalhes única
+  const handleOpen = useCallback((entry: AnimeEntry) => setAnimeAberto(entry), []);
+
+  // Mantém a janela aberta sincronizada com as mudanças do anime (ex.: +1 episódio)
+  const animeAbertoAtual = animeAberto ? entries?.find((e) => e.id === animeAberto.id) ?? animeAberto : null;
+
+  // Restaura busca, status e filtros avançados de uma vez
+  const limparTudo = () => {
+    setSearchQuery('');
+    setActiveStatus('all');
+    setFilters(defaultFilters);
+  };
+
+  // Lista em array para a barra de ações em massa
+  const selecionadosArray = useMemo(() => Array.from(selectedIds), [selectedIds]);
 
   // Atalhos de teclado
   useEffect(() => {
@@ -193,12 +247,12 @@ export default function MyList() {
       // Ctrl+A para selecionar todos
       if (e.ctrlKey && e.key === 'a' && isSelectionMode) {
         e.preventDefault();
-        setSelectedIds(filteredEntries.map(entry => entry.id));
+        setSelectedIds(new Set(filteredEntries.map(entry => entry.id)));
       }
       // Escape para cancelar seleção
       if (e.key === 'Escape' && isSelectionMode) {
         setIsSelectionMode(false);
-        setSelectedIds([]);
+        setSelectedIds(new Set());
       }
     };
 
@@ -209,12 +263,12 @@ export default function MyList() {
   // Handler para limpar seleção
   const handleClearSelection = () => {
     setIsSelectionMode(false);
-    setSelectedIds([]);
+    setSelectedIds(new Set());
   };
 
   // Handler para selecionar todos
   const handleSelectAll = () => {
-    setSelectedIds(filteredEntries.map(entry => entry.id));
+    setSelectedIds(new Set(filteredEntries.map(entry => entry.id)));
   };
 
   // Handler para toggle do modo de seleção
@@ -291,7 +345,7 @@ export default function MyList() {
       {/* Banner explicativo do modo de seleção */}
       {isSelectionMode && (
         <BulkEditBanner
-          selectedCount={selectedIds.length}
+          selectedCount={selectedIds.size}
           totalCount={filteredEntries.length}
           onSelectAll={handleSelectAll}
           onClearSelection={handleClearSelection}
@@ -317,6 +371,7 @@ export default function MyList() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder="Buscar por título em português, inglês ou japonês"
+                aria-label="Buscar na minha lista"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10 pr-10 bg-secondary/50 border-border/50"
@@ -337,13 +392,15 @@ export default function MyList() {
             </div>
             
             {/* View mode toggle e filtros avançados */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="flex items-center gap-1 p-1 rounded-lg bg-secondary/50">
                 <Button
                   variant={viewMode === 'grid' ? 'default' : 'ghost'}
                   size="icon"
                   className="h-8 w-8"
                   onClick={() => setViewMode('grid')}
+                  aria-label="Visualização em grade"
+                  aria-pressed={viewMode === 'grid'}
                   title="Visualização em grade"
                 >
                   <Grid className="h-4 w-4" />
@@ -353,6 +410,8 @@ export default function MyList() {
                   size="icon"
                   className="h-8 w-8"
                   onClick={() => setViewMode('list')}
+                  aria-label="Visualização em lista"
+                  aria-pressed={viewMode === 'list'}
                   title="Visualização em lista"
                 >
                   <ListIcon className="h-4 w-4" />
@@ -381,20 +440,32 @@ export default function MyList() {
         </div>
       </AnimatedContent>
 
-      {/* Results count */}
-      <p className="text-sm text-muted-foreground">
-        Mostrando {filteredEntries.length} anime{filteredEntries.length !== 1 ? 's' : ''}
-        {isSelectionMode && selectedIds.length > 0 && (
+      {/* Resumo dos resultados */}
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {resumo.quantidade} anime{resumo.quantidade !== 1 ? 's' : ''}
+        {' · '}{resumo.episodios.toLocaleString('pt-BR')} episódio{resumo.episodios !== 1 ? 's' : ''} assistido{resumo.episodios !== 1 ? 's' : ''}
+        {resumo.media !== null && <>{' · '}média {resumo.media.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}</>}
+        {isSelectionMode && selectedIds.size > 0 && (
           <span className="text-primary ml-2">
-            ({selectedIds.length} selecionado{selectedIds.length !== 1 ? 's' : ''})
+            ({selectedIds.size} selecionado{selectedIds.size !== 1 ? 's' : ''})
           </span>
         )}
       </p>
 
-      {/* Anime grid/list */}
-      {isLoading ? (
+      {/* Aviso de metadados do catálogo (gêneros, estúdios, ano) */}
+      {aguardandoMeta && (
+        <p className="text-sm text-muted-foreground" role="status">Carregando gêneros, estúdios e anos para aplicar os filtros…</p>
+      )}
+      {metaFalhou && (
+        <p className="text-sm text-destructive" role="alert">
+          Não foi possível carregar gêneros, estúdios e anos. Os filtros por esses campos podem não funcionar agora.
+        </p>
+      )}
+
+      {/* Grade ou lista de animes */}
+      {isLoading || aguardandoMeta ? (
         viewMode === 'grid' ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 sm:gap-4">
             {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
               <Skeleton key={i} className="aspect-[3/4] rounded-xl" />
             ))}
@@ -408,39 +479,38 @@ export default function MyList() {
         )
       ) : filteredEntries.length > 0 ? (
         viewMode === 'grid' ? (
-          <SelectableAnimeGrid 
+          <SelectableAnimeGrid
             entries={filteredEntries}
             isSelectionMode={isSelectionMode}
             selectedIds={selectedIds}
-            onSelectionChange={setSelectedIds}
+            onToggle={handleToggle}
+            onOpen={handleOpen}
             alternativos={busca.alternativos}
           />
         ) : (
-          isSelectionMode ? (
-            <SelectableAnimeList
-              entries={filteredEntries}
-              isSelectionMode={isSelectionMode}
-              selectedIds={selectedIds}
-              onSelectionChange={setSelectedIds}
-              alternativos={busca.alternativos}
-            />
-          ) : (
-            <div className="space-y-3">
-              {filteredEntries.map(entry => (
-                <AnimeListItem key={entry.id} entry={entry} alternativo={busca.alternativos.get(entry.id)} />
-              ))}
-            </div>
-          )
+          <SelectableAnimeList
+            entries={filteredEntries}
+            isSelectionMode={isSelectionMode}
+            selectedIds={selectedIds}
+            onToggle={handleToggle}
+            onOpen={handleOpen}
+            alternativos={busca.alternativos}
+          />
         )
       ) : (
         <div className="glass-card p-8 text-center">
           <p className="text-muted-foreground mb-4">
-            {searchQuery || activeStatus !== 'all' || filters.onlyFavorites || filters.minRating > 0 || filters.hasNotes || filters.selectedGenres.length > 0 || filters.selectedStudios.length > 0 || filters.selectedTypes.length > 0 || filters.yearFrom !== null || filters.yearTo !== null
+            {filtrosAtivos
               ? 'Nenhum anime encontrado com esses filtros'
               : 'Sua lista está vazia. Que tal adicionar alguns animes?'
             }
           </p>
-          {!searchQuery && activeStatus === 'all' && !filters.onlyFavorites && filters.minRating === 0 && !filters.hasNotes && filters.selectedGenres.length === 0 && filters.selectedStudios.length === 0 && filters.selectedTypes.length === 0 && filters.yearFrom === null && filters.yearTo === null && (
+          {filtrosAtivos ? (
+            <Button variant="outline" onClick={limparTudo}>
+              <X className="h-4 w-4 mr-2" />
+              Limpar busca e filtros
+            </Button>
+          ) : (
             <Link to="/discover">
               <Button variant="torii">
                 <Plus className="h-4 w-4 mr-2" />
@@ -451,9 +521,19 @@ export default function MyList() {
         </div>
       )}
 
+      {/* Janela de detalhes única, compartilhada por todos os cards */}
+      {animeAbertoAtual && !isSelectionMode && (
+        <AnimeDetailModal
+          userEntry={animeAbertoAtual}
+          malId={animeAbertoAtual.mal_id}
+          open={!!animeAbertoAtual}
+          onOpenChange={(aberto) => { if (!aberto) setAnimeAberto(null); }}
+        />
+      )}
+
       {/* Barra de ações em massa */}
       <BulkActionsBar
-        selectedIds={selectedIds}
+        selectedIds={selecionadosArray}
         totalItems={filteredEntries.length}
         onClearSelection={handleClearSelection}
         onSelectAll={handleSelectAll}

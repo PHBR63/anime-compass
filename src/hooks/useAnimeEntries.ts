@@ -21,6 +21,16 @@ type AnimeEntryUpdate = Database['public']['Tables']['anime_entries']['Update'];
 type AnimeStatus = Database['public']['Enums']['anime_status'];
 
 /**
+ * Após uma mudança já aplicada no cache: atualiza estatísticas e marca as
+ * consultas da lista como desatualizadas sem refazê-las agora (refetchType none),
+ * evitando recarregar a lista inteira a cada clique.
+ */
+function sincronizarEmSegundoPlano(queryClient: ReturnType<typeof useQueryClient>) {
+  queryClient.invalidateQueries({ queryKey: ['anime-entries'], refetchType: 'none' });
+  queryClient.invalidateQueries({ queryKey: ['user-stats'] });
+}
+
+/**
  * Hook para buscar anime entries com suporte a cache offline
  * Quando online: busca do servidor e atualiza cache
  * Quando offline: retorna dados do cache IndexedDB
@@ -160,19 +170,34 @@ export function useUpdateAnimeEntry() {
       if (error) throw error;
       return data;
     },
+    // Atualização otimista: aplica a mudança só no item alterado, sem recarregar a lista
+    onMutate: async (variables) => {
+      await queryClient.cancelQueries({ queryKey: ['anime-entries'] });
+      const anteriores = queryClient.getQueriesData<AnimeEntry[]>({ queryKey: ['anime-entries'] });
+      queryClient.setQueriesData<AnimeEntry[]>({ queryKey: ['anime-entries'] }, (lista) =>
+        lista?.map((e) => (e.id === variables.id ? { ...e, ...variables } : e))
+      );
+      return { anteriores };
+    },
     onSuccess: (data, variables) => {
       // Atualiza o cache local
       if (variables.id) {
         updateCachedEntry(variables.id, variables).catch(console.error);
       }
-      
-      queryClient.invalidateQueries({ queryKey: ['anime-entries'] });
-      queryClient.invalidateQueries({ queryKey: ['user-stats'] });
+      // Substitui o item pela versão confirmada pelo servidor (datas, gatilhos)
+      if (isOnline && data) {
+        queryClient.setQueriesData<AnimeEntry[]>({ queryKey: ['anime-entries'] }, (lista) =>
+          lista?.map((e) => (e.id === data.id ? { ...e, ...data } : e))
+        );
+      }
+      sincronizarEmSegundoPlano(queryClient);
       if (!isOnline) {
         toast.info('Alteração salva offline');
       }
     },
-    onError: () => {
+    onError: (_erro, _vars, contexto) => {
+      // Desfaz a mudança otimista
+      contexto?.anteriores.forEach(([chave, dados]) => queryClient.setQueryData(chave, dados));
       toast.error('Erro ao atualizar anime');
     },
   });
@@ -202,19 +227,27 @@ export function useDeleteAnimeEntry() {
       
       if (error) throw error;
     },
+    // Remoção otimista: tira o item da tela imediatamente
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ['anime-entries'] });
+      const anteriores = queryClient.getQueriesData<AnimeEntry[]>({ queryKey: ['anime-entries'] });
+      queryClient.setQueriesData<AnimeEntry[]>({ queryKey: ['anime-entries'] }, (lista) =>
+        lista?.filter((e) => e.id !== id)
+      );
+      return { anteriores };
+    },
     onSuccess: (_, id) => {
       // Remove do cache local
       removeCachedEntry(id).catch(console.error);
-      
-      queryClient.invalidateQueries({ queryKey: ['anime-entries'] });
-      queryClient.invalidateQueries({ queryKey: ['user-stats'] });
+      sincronizarEmSegundoPlano(queryClient);
       if (isOnline) {
         toast.success('Anime removido da lista');
       } else {
         toast.success('Remoção salva offline');
       }
     },
-    onError: () => {
+    onError: (_erro, _id, contexto) => {
+      contexto?.anteriores.forEach(([chave, dados]) => queryClient.setQueryData(chave, dados));
       toast.error('Erro ao remover anime');
     },
   });

@@ -21,8 +21,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-export type SortOption = 'title' | 'rating' | 'progress' | 'updated' | 'added';
-export type SortDirection = 'asc' | 'desc';
+import { ROTULOS_ORDENACAO, ORDEM_OPCOES, type OpcaoOrdenacao, type DirecaoOrdenacao } from '@/lib/myListLogic';
+
+export type SortOption = OpcaoOrdenacao;
+export type SortDirection = DirecaoOrdenacao;
 
 /**
  * Opções de filtragem avançada usadas na Minha Lista.
@@ -56,13 +58,6 @@ interface AdvancedFiltersProps {
   availableYears?: number[];
 }
 
-const sortLabels: Record<SortOption, string> = {
-  title: 'Título',
-  rating: 'Nota',
-  progress: 'Progresso',
-  updated: 'Atualizado',
-  added: 'Adicionado',
-};
 
 /** Traduz tipos de anime para PT-BR nos chips */
 const typeLabels: Record<string, string> = {
@@ -149,19 +144,19 @@ export function AdvancedFilters({
           onSortChange({ sortBy, direction });
         }}
       >
-        <SelectTrigger className="w-[160px] h-9">
+        <SelectTrigger className="w-[150px] sm:w-[200px] h-9" aria-label="Ordenar lista">
           <ArrowUpDown className="h-4 w-4 mr-2" />
           <SelectValue />
         </SelectTrigger>
         <SelectContent className="bg-popover">
-          {(['title', 'rating', 'progress', 'updated', 'added'] as SortOption[]).flatMap((option) => [
-            <SelectItem key={`${option}-asc`} value={`${option}-asc`}>
-              {sortLabels[option]} (A-Z)
-            </SelectItem>,
-            <SelectItem key={`${option}-desc`} value={`${option}-desc`}>
-              {sortLabels[option]} (Z-A)
-            </SelectItem>,
-          ])}
+          {/* Cada opção com descrição própria por direção (ex.: "Maior nota") */}
+          {ORDEM_OPCOES.flatMap((option) =>
+            (['desc', 'asc'] as SortDirection[]).map((dir) => (
+              <SelectItem key={`${option}-${dir}`} value={`${option}-${dir}`}>
+                {ROTULOS_ORDENACAO[option][dir]}
+              </SelectItem>
+            ))
+          )}
         </SelectContent>
       </Select>
 

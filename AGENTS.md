@@ -14,3 +14,5 @@
 - Discover reads only through SQL `discover_catalog`/`discover_facets` (also used by `anime-api`); counts, filters and list exclusion (via `auth.uid()`) must stay server-side so app and API numbers match.
 - Discover state lives in the URL (`src/lib/discoverParams.ts`); never add parallel per-tab queries.
 - Kitsu metadata enrichment writes only through `apply_kitsu_metadata` (empty fields only, provenance in `metadata_sources`, checkpoint per anime); genres/studios are stored by name without invented MAL ids.
+- My List grid/list virtualization is gated by `LISTA_VIRTUALIZADA` in `src/lib/myListConfig.ts`; set it to false to roll back to full rendering without other changes.
+- My List rules (sorting, counts, summary, selection pruning, +1 episode, saved prefs) live as pure functions in `src/lib/myListLogic.ts`, tested in `tests/myListLogic.test.ts`; the page opens a single shared `AnimeDetailModal`, cards never own one.

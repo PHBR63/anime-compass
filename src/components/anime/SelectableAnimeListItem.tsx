@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Heart, Star, Calendar, Tv, PlayCircle, CheckCircle, PauseCircle, Clock, XCircle, AlertTriangle, Eye, Check } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { LazyImage } from '@/components/ui/lazy-image';
 import { SyncPendingBadge } from './SyncPendingBadge';
-import { AnimeDetailModal } from './AnimeDetailModal';
+import { EntryQuickActions } from './EntryQuickActions';
 import { usePendingSync } from '@/hooks/usePendingSync';
 import type { TituloAlternativo } from '@/lib/listSearch';
 import type { Database } from '@/integrations/supabase/types';
@@ -44,6 +44,8 @@ interface SelectableAnimeListItemProps {
   isSelectionMode: boolean;
   isSelected: boolean;
   onSelectToggle: (id: string) => void;
+  // Abre a janela de detalhes compartilhada da página
+  onOpen?: (entry: AnimeEntry) => void;
   // Título alternativo (inglês/japonês) que fez o anime entrar na busca
   alternativo?: TituloAlternativo | null;
 }
@@ -51,14 +53,14 @@ interface SelectableAnimeListItemProps {
 /**
  * Item de anime em formato de lista com suporte a seleção para edição em massa
  */
-export function SelectableAnimeListItem({ 
-  entry, 
-  isSelectionMode, 
-  isSelected, 
+export const SelectableAnimeListItem = memo(function SelectableAnimeListItem({
+  entry,
+  isSelectionMode,
+  isSelected,
   onSelectToggle,
+  onOpen,
   alternativo
 }: SelectableAnimeListItemProps) {
-  const [modalOpen, setModalOpen] = useState(false);
   const [showSpoiler, setShowSpoiler] = useState(false);
   const { hasPendingForAnime, getPendingOperationType } = usePendingSync();
   
@@ -70,39 +72,37 @@ export function SelectableAnimeListItem({
     ? (entry.episodes_watched || 0) / entry.total_episodes * 100 
     : 0;
 
-  // Handler para clique no item
-  const handleClick = (e: React.MouseEvent) => {
-    if (isSelectionMode) {
+  // Ativa o item: seleciona no modo de edição, senão abre os detalhes
+  const ativar = () => (isSelectionMode ? onSelectToggle(entry.id) : onOpen?.(entry));
+
+  // Teclado: Enter ou Espaço equivalem ao clique (só quando o foco está no próprio item)
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      onSelectToggle(entry.id);
-    } else {
-      setModalOpen(true);
+      ativar();
     }
   };
 
-  // Handler para o checkbox
-  const handleCheckboxChange = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    onSelectToggle(entry.id);
-  };
-
   return (
-    <>
-      <div 
+      <div
+        role={isSelectionMode ? 'checkbox' : 'button'}
+        tabIndex={0}
+        aria-checked={isSelectionMode ? isSelected : undefined}
+        aria-label={isSelectionMode ? `Selecionar ${entry.title}` : `Abrir detalhes de ${entry.title}`}
         className={cn(
-          "group flex items-center gap-4 p-3 rounded-xl bg-card border transition-all cursor-pointer",
+          "group flex items-center gap-3 sm:gap-4 p-2.5 sm:p-3 rounded-xl bg-card border transition-all cursor-pointer",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
           isSelected 
             ? "border-primary ring-2 ring-primary/50 bg-primary/5" 
             : "border-border/50 hover:border-sakura/30 hover:shadow-md hover:shadow-sakura/5"
         )}
-        onClick={handleClick}
+        onClick={ativar}
+        onKeyDown={handleKeyDown}
       >
         {/* Checkbox de seleção */}
         {isSelectionMode && (
-          <div 
-            className="shrink-0"
-            onClick={handleCheckboxChange}
-          >
+          <div className="shrink-0" aria-hidden="true">
             <div className={cn(
               "w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all",
               isSelected 
@@ -117,16 +117,16 @@ export function SelectableAnimeListItem({
         {/* Imagem com lazy loading */}
         <LazyImage
           src={entry.image_url || '/placeholder.svg'}
-          alt={entry.title}
+          alt=""
           className="w-full h-full object-cover"
-          containerClassName="w-16 h-24 rounded-lg shrink-0"
+          containerClassName="w-14 h-20 sm:w-16 sm:h-24 rounded-lg shrink-0"
           enableCache={true}
         />
 
         {/* Info principal */}
         <div className="flex-1 min-w-0 space-y-2">
           <div className="flex items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h3 className="font-semibold text-sm line-clamp-1">{entry.title}</h3>
               {/* Título alternativo que motivou o resultado da busca */}
               {alternativo && (
@@ -149,7 +149,7 @@ export function SelectableAnimeListItem({
             </div>
             
             {/* Badge de status com ícone e indicador de sync */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {(() => {
                 const StatusIcon = statusIcons[entry.status];
                 const colors = statusColors[entry.status];
@@ -162,7 +162,8 @@ export function SelectableAnimeListItem({
                       "h-3.5 w-3.5",
                       entry.status === 'watching' && "animate-pulse"
                     )} />
-                    {statusLabels[entry.status]}
+                    <span className="hidden sm:inline">{statusLabels[entry.status]}</span>
+                    <span className="sr-only sm:hidden">{statusLabels[entry.status]}</span>
                   </span>
                 );
               })()}
@@ -240,17 +241,11 @@ export function SelectableAnimeListItem({
             )}
           </div>
         </div>
-      </div>
 
-      {/* Modal de detalhes (apenas fora do modo de seleção) */}
-      {!isSelectionMode && (
-        <AnimeDetailModal
-          userEntry={entry}
-          malId={entry.mal_id}
-          open={modalOpen}
-          onOpenChange={setModalOpen}
-        />
-      )}
-    </>
+        {/* Ações rápidas (apenas fora do modo de seleção) */}
+        {!isSelectionMode && (
+          <EntryQuickActions entry={entry} variante="linha" className="shrink-0 flex-col sm:flex-row" />
+        )}
+      </div>
   );
-}
+});

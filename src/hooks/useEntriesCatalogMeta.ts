@@ -14,6 +14,8 @@ export interface CatalogMeta {
   // Títulos oficiais usados na busca multilíngue da Minha Lista
   titleEnglish: string | null;
   titleJapanese: string | null;
+  // Situação de exibição no catálogo (ex.: "Currently Airing")
+  status: string | null;
 }
 
 type JsonNamed = { name?: string } | null | undefined;
@@ -42,7 +44,7 @@ export function useEntriesCatalogMeta(malIds: number[]) {
         const chunk = uniqueIds.slice(i, i + CHUNK);
         const { data, error } = await supabase
           .from('anime_catalog')
-          .select('mal_id, genres, studios, type, year, title_english, title_japanese')
+          .select('mal_id, genres, studios, type, year, title_english, title_japanese, status')
           .in('mal_id', chunk);
 
         if (error) throw error;
@@ -65,6 +67,7 @@ export function useEntriesCatalogMeta(malIds: number[]) {
             year: (row.year as number | null) ?? null,
             titleEnglish: (row.title_english as string | null) ?? null,
             titleJapanese: (row.title_japanese as string | null) ?? null,
+            status: (row.status as string | null) ?? null,
           });
         });
       }
@@ -102,5 +105,6 @@ export function useEntriesCatalogMeta(malIds: number[]) {
     metaMap: query.data ?? new Map<number, CatalogMeta>(),
     options,
     isLoading: query.isLoading,
+    isError: query.isError,
   };
 }

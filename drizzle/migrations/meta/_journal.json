@@ -127,6 +127,13 @@
       "when": 1794007243169,
       "tag": "0017_secure_notification_and_audit_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796821970719,
+      "tag": "0018_tighten_reviews_reactions_error_logs",
+      "breakpoints": true
     }
   ]
 }

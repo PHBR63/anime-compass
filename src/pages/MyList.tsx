@@ -7,6 +7,7 @@ import { AnimeDetailModal } from '@/components/anime/AnimeDetailModal';
 import { BulkActionsBar } from '@/components/anime/BulkActionsBar';
 import { BulkEditBanner } from '@/components/anime/BulkEditBanner';
 import { StatusFilter } from '@/components/anime/StatusFilter';
+import { ClassificacaoFilter } from '@/components/anime/ClassificacaoFilter';
 import { AdvancedFilters, FilterOptions, SortOptions, SortOption } from '@/components/anime/AdvancedFilters';
 import { ListsSection } from '@/components/lists/ListsSection';
 import { SessionExpiredCard, isSessionExpiredError } from '@/components/ui/SessionExpiredCard';
@@ -14,7 +15,7 @@ import { useAnimeEntries } from '@/hooks/useAnimeEntries';
 import { useEntriesCatalogMeta } from '@/hooks/useEntriesCatalogMeta';
 import { useLastProgressMap } from '@/hooks/useLastProgressMap';
 import { useAuth } from '@/hooks/useAuth';
-import { compararEntradas, contarPorStatus, resumirLista, separarSelecao, lerPreferencias } from '@/lib/myListLogic';
+import { compararEntradas, contarPorStatus, contarPorClassificacao, corresponderClassificacao, resumirLista, separarSelecao, lerPreferencias } from '@/lib/myListLogic';
 import { corresponderTitulo, type TituloAlternativo } from '@/lib/listSearch';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,7 @@ const defaultFilters: FilterOptions = {
   onlyFavorites: false,
   minRating: 0,
   hasNotes: false,
+  classificacao: 'todas',
   selectedGenres: [],
   selectedStudios: [],
   selectedTypes: [],
@@ -53,6 +55,7 @@ const STATUS_EM_EXIBICAO = new Set(['Airing', 'Currently Airing']);
 /** Indica se algum filtro (busca, status ou avançado) está ativo. */
 function temFiltroAtivo(busca: string, status: string, f: FilterOptions) {
   return !!busca || status !== 'all' || f.onlyFavorites || f.minRating > 0 || f.hasNotes ||
+    f.classificacao !== 'todas' ||
     f.selectedGenres.length > 0 || f.selectedStudios.length > 0 || f.selectedTypes.length > 0 ||
     f.yearFrom !== null || f.yearTo !== null;
 }
@@ -117,6 +120,11 @@ export default function MyList() {
     // Filtro por status
     if (activeStatus !== 'all') {
       result = result.filter(e => e.status === activeStatus);
+    }
+
+    // Filtro rápido de classificação: só com estrelas ou só sem estrelas
+    if (filters.classificacao !== 'todas') {
+      result = result.filter(e => corresponderClassificacao(e, filters.classificacao));
     }
     
     // Filtro por busca: título principal, título em inglês ou título em japonês
@@ -192,6 +200,9 @@ export default function MyList() {
 
   // Contadores por status (uma única passagem)
   const statusCounts = useMemo(() => contarPorStatus(entries ?? []), [entries]);
+
+  // Contadores do filtro rápido de classificação (com e sem estrelas)
+  const contagemClassificacao = useMemo(() => contarPorClassificacao(entries ?? []), [entries]);
 
   // Resumo do resultado filtrado: quantidade, episódios assistidos e média
   const resumo = useMemo(() => resumirLista(filteredEntries), [filteredEntries]);
@@ -436,6 +447,13 @@ export default function MyList() {
             activeStatus={activeStatus}
             onChange={setActiveStatus}
             counts={statusCounts}
+          />
+
+          {/* Filtro rápido: animes com classificação ou sem classificação */}
+          <ClassificacaoFilter
+            value={filters.classificacao}
+            onChange={(classificacao) => setFilters({ ...filters, classificacao })}
+            counts={contagemClassificacao}
           />
         </div>
       </AnimatedContent>

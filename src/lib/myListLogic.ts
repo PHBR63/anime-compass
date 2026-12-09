@@ -102,6 +102,31 @@ export function contarPorStatus(entradas: EntradaLista[]): ContagemStatus {
   return c;
 }
 
+/** Opções do filtro rápido de classificação: todas, com estrelas ou sem estrelas. */
+export type OpcaoClassificacao = 'todas' | 'com' | 'sem';
+
+/** Diz se a entrada passa no filtro rápido (sem estrelas = sem classificação). */
+export function corresponderClassificacao(
+  e: Pick<EntradaLista, 'rating'>, opcao: OpcaoClassificacao
+): boolean {
+  if (opcao === 'todas') return true;
+  const temEstrelas = !!e.rating && e.rating > 0;
+  return opcao === 'com' ? temEstrelas : !temEstrelas;
+}
+
+export interface ContagemClassificacao { todas: number; com: number; sem: number }
+
+/** Conta entradas não arquivadas com e sem classificação em uma única passagem. */
+export function contarPorClassificacao(entradas: EntradaLista[]): ContagemClassificacao {
+  const c: ContagemClassificacao = { todas: 0, com: 0, sem: 0 };
+  for (const e of entradas) {
+    if (e.is_archived) continue;
+    c.todas++;
+    if (corresponderClassificacao(e, 'com')) c.com++; else c.sem++;
+  }
+  return c;
+}
+
 export interface ResumoLista { quantidade: number; episodios: number; media: number | null }
 
 /** Resumo do resultado filtrado: quantidade, episódios assistidos e média das notas dadas. */

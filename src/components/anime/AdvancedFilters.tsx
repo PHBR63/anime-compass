@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-import { ROTULOS_ORDENACAO, ORDEM_OPCOES, type OpcaoOrdenacao, type DirecaoOrdenacao } from '@/lib/myListLogic';
+import { ROTULOS_ORDENACAO, ORDEM_OPCOES, type OpcaoClassificacao, type OpcaoOrdenacao, type DirecaoOrdenacao } from '@/lib/myListLogic';
 
 export type SortOption = OpcaoOrdenacao;
 export type SortDirection = DirecaoOrdenacao;
@@ -34,6 +34,8 @@ export interface FilterOptions {
   onlyFavorites: boolean;
   minRating: number;
   hasNotes: boolean;
+  /** Filtro rápido de classificação: com estrelas, sem estrelas ou todas. */
+  classificacao: OpcaoClassificacao;
   selectedGenres: string[];
   selectedStudios: string[];
   selectedTypes: string[];
@@ -105,6 +107,7 @@ export function AdvancedFilters({
       onlyFavorites: false,
       minRating: 0,
       hasNotes: false,
+      classificacao: 'todas',
       selectedGenres: [],
       selectedStudios: [],
       selectedTypes: [],

@@ -1,7 +1,7 @@
 // Testes das regras da Minha Lista (ordenações, contagens, seleção, +1 e preferências).
 import { describe, expect, test } from 'bun:test';
 import {
-  compararEntradas, contarPorStatus, resumirLista, separarSelecao, proximoEpisodio, lerPreferencias,
+  compararEntradas, contarPorStatus, contarPorClassificacao, corresponderClassificacao, resumirLista, separarSelecao, proximoEpisodio, lerPreferencias,
   type EntradaLista,
 } from '../src/lib/myListLogic';
 
@@ -49,6 +49,22 @@ describe('Minha Lista', () => {
     expect(proximoEpisodio({ episodes_watched: 11, total_episodes: 12 })).toEqual({ episodios: 12, chegouAoFim: true, mudou: true });
     expect(proximoEpisodio({ episodes_watched: 12, total_episodes: 12 }).mudou).toBe(false);
     expect(proximoEpisodio({ episodes_watched: 3, total_episodes: null })).toEqual({ episodios: 4, chegouAoFim: false, mudou: true });
+  });
+  test('filtro rápido de classificação separa com e sem estrelas', () => {
+    const com = e('a', { rating: 8 });
+    const semNula = e('b', { rating: null });
+    const semZero = e('c', { rating: 0 });
+    expect(corresponderClassificacao(com, 'com')).toBe(true);
+    expect(corresponderClassificacao(com, 'sem')).toBe(false);
+    expect(corresponderClassificacao(semNula, 'sem')).toBe(true);
+    expect(corresponderClassificacao(semZero, 'sem')).toBe(true);
+    expect(corresponderClassificacao(semNula, 'todas')).toBe(true);
+  });
+  test('contagem de classificação ignora arquivados', () => {
+    const c = contarPorClassificacao([
+      e('a', { rating: 9 }), e('b'), e('c', { rating: 0 }), e('d', { is_archived: true, rating: 5 }),
+    ]);
+    expect(c).toEqual({ todas: 3, com: 1, sem: 2 });
   });
   test('preferências inválidas voltam ao padrão', () => {
     const padrao = { viewMode: 'grid' as const, status: 'all', sortBy: 'updated' as const, direction: 'desc' as const, filters: { x: 1 } };

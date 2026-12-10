@@ -1936,6 +1936,28 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      commit_smart_list: {
+        Args: { p: Json }
+        Returns: {
+          cover_url: string | null
+          created_at: string
+          description: string | null
+          id: string
+          is_public: boolean | null
+          list_mode: string
+          name: string
+          operation_id: string | null
+          smart_revision: number
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "custom_lists"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       discover_catalog: {
         Args: {
           p: Json

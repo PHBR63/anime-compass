@@ -16,3 +16,8 @@
 - Kitsu metadata enrichment writes only through `apply_kitsu_metadata` (empty fields only, provenance in `metadata_sources`, checkpoint per anime); genres/studios are stored by name without invented MAL ids.
 - My List grid/list virtualization is gated by `LISTA_VIRTUALIZADA` in `src/lib/myListConfig.ts`; set it to false to roll back to full rendering without other changes.
 - My List rules (sorting, counts, summary, selection pruning, +1 episode, saved prefs) live as pure functions in `src/lib/myListLogic.ts`, tested in `tests/myListLogic.test.ts`; the page opens a single shared `AnimeDetailModal`, cards never own one.
+- Smart list rules and templates are versioned in `src/lib/smartListLogic.ts`; the server evaluates the same criteria before filtering franchise groups so previews do not claim false completion.
+- Smart lists save through an idempotent transaction with owner validation and confirmed membership/revision checks; fixed lists retain their item identity and order when edited.
+- Dynamic list membership is computed on demand by the database and read through `resolve_list_items`; private rules/exceptions are never returned to visitors and anonymous entry access is not widened.
+- Verified anime relations use a separate authenticated, rate-guarded `anime-relations` function and cache; never couple franchise lookup to ingestion pipelines or treat unavailable sources as empty coverage.
+- Smart list dialogs use `ResponsiveModal` without its inner scroller because the four-step builder owns the scrollable body and fixed navigation.

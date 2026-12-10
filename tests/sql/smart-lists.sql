@@ -26,6 +26,7 @@ CREATE POLICY items_read ON public.list_items FOR SELECT USING(EXISTS(SELECT 1 F
 CREATE POLICY items_write ON public.list_items FOR ALL TO authenticated USING(EXISTS(SELECT 1 FROM public.custom_lists l WHERE l.id=list_id AND l.user_id=auth.uid())) WITH CHECK(EXISTS(SELECT 1 FROM public.custom_lists l WHERE l.id=list_id AND l.user_id=auth.uid()));
 \ir ../../drizzle/migrations/0019_smart_lists_atomic_dynamic_and_relations.sql
 \ir ../../drizzle/migrations/0020_smart_lists_validation_concurrency_and_rate_guard.sql
+\ir ../../drizzle/migrations/0021_smart_lists_confirm_membership_and_private_checks.sql
 INSERT INTO public.profiles VALUES('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
 INSERT INTO public.anime_entries(id,user_id,mal_id,title,status,rating,episodes_watched,total_episodes,is_favorite,notes) VALUES
 ('10000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001',1,'Naruto','completed',5,12,12,true,'nota privada'),
@@ -58,6 +59,12 @@ BEGIN
  IF jsonb_array_length(prev->'after')<>0 THEN RAISE EXCEPTION 'FAIL agrupamento antes dos filtros'; END IF;
  prev:=public.preview_smart_list(NULL,'dynamic',r||'{"statuses":["watching","paused"],"maxRemaining":3}','{}','{}');
  IF jsonb_array_length(prev->'after')<>1 OR prev->'after'->0->>'mal_id'<>'2' THEN RAISE EXCEPTION 'FAIL 3 episódios/desconhecido'; END IF;
+ -- Pesquisa multilíngue e filtros do servidor mantêm os valores concretos da prévia.
+ prev:=public.preview_smart_list(NULL,'dynamic',r||'{"search":"English Sequel"}','{}','{}'); IF jsonb_array_length(prev->'after')<>1 THEN RAISE EXCEPTION 'FAIL busca inglês'; END IF;
+ prev:=public.preview_smart_list(NULL,'dynamic',r||'{"search":"ナルト"}','{}','{}'); IF jsonb_array_length(prev->'after')<>2 THEN RAISE EXCEPTION 'FAIL busca japonês'; END IF;
+ prev:=public.preview_smart_list(NULL,'dynamic',r||'{"classification":"unrated"}','{}','{}'); IF jsonb_array_length(prev->'after')<>2 THEN RAISE EXCEPTION 'FAIL sem classificação'; END IF;
+ prev:=public.preview_smart_list(NULL,'dynamic',r||'{"genres":["Action"],"years":[2007]}','{}','{}'); IF jsonb_array_length(prev->'after')<>1 THEN RAISE EXCEPTION 'FAIL gênero/ano'; END IF;
+ prev:=public.preview_smart_list(NULL,'dynamic',r||'{"minRating":5}','{}','{}'); IF jsonb_array_length(prev->'after')<>1 THEN RAISE EXCEPTION 'FAIL nota pessoal'; END IF;
  -- Dinâmica responde à mudança de favorito, com exceções e fixação explícitas.
  l:=public.save_smart_list('20000000-0000-0000-0000-000000000002','Favoritos dinâmica',true,'dynamic',r||'{"onlyFavorites":true}','{}');
  IF jsonb_array_length(public.resolve_list_items(l.id))<>1 THEN RAISE EXCEPTION 'FAIL dinâmica inicial'; END IF;
@@ -71,6 +78,13 @@ BEGIN
  IF jsonb_array_length(public.resolve_list_items(l.id))<>1 THEN RAISE EXCEPTION 'FAIL fixado arquivado'; END IF;
  l2:=public.save_smart_list(gen_random_uuid(),l.name,true,'fixed',r,'{}','{}','{}',l.id,l2.smart_revision);
  IF l2.list_mode<>'fixed' OR jsonb_array_length(public.resolve_list_items(l.id))<>1 THEN RAISE EXCEPTION 'FAIL conversão fixa'; END IF;
+ -- A confirmação recusa prévia desatualizada após mudança de integrantes.
+ prev:=public.preview_smart_list(NULL,'dynamic',r||'{"onlyFavorites":true}','{}','{}');
+ failed:=false;
+ BEGIN PERFORM public.commit_smart_list(jsonb_build_object('operationId',gen_random_uuid(),'name','Prévia inválida','isPublic',false,'mode','dynamic','rules',r||'{"onlyFavorites":true}','entryIds','[]'::jsonb,'exclusions','[]'::jsonb,'pinned','[]'::jsonb,'expectedBefore','[]'::jsonb,'expectedAfter','[]'::jsonb,'confirmEmpty',false)); EXCEPTION WHEN OTHERS THEN IF SQLERRM='STALE_MEMBERSHIP' THEN failed:=true; ELSE RAISE; END IF; END;
+ IF NOT failed THEN RAISE EXCEPTION 'FAIL integrantes desatualizados'; END IF;
+ l:=public.commit_smart_list(jsonb_build_object('operationId','20000000-0000-0000-0000-000000000004','name','Confirmada','isPublic',false,'mode','dynamic','rules',r||'{"onlyFavorites":true}','entryIds','[]'::jsonb,'exclusions','[]'::jsonb,'pinned','[]'::jsonb,'expectedBefore','[]'::jsonb,'expectedAfter',jsonb_build_array('10000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002'),'confirmEmpty',false));
+ IF jsonb_array_length(public.resolve_list_items(l.id))<>2 THEN RAISE EXCEPTION 'FAIL confirmação válida'; END IF;
  -- Mantém uma dinâmica pública para testes de isolamento por outra conta.
  PERFORM public.save_smart_list('20000000-0000-0000-0000-000000000003','Pública dinâmica',true,'dynamic',r||'{"onlyFavorites":true}','{}');
 END $$;

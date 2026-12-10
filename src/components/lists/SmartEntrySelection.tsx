@@ -18,7 +18,7 @@ export function SmartEntrySelection({ entries, selected, pinned, dynamic, onTogg
       {virtual.getVirtualItems().map(row => { const e = entries[row.index]; if (!e) return null; return <div key={e.id} data-index={row.index} ref={virtual.measureElement} className="absolute top-0 left-0 w-full p-2" style={{ transform: `translateY(${row.start}px)` }}>
         <div className="flex items-center gap-2 min-w-0 border-b pb-2">
           <Checkbox checked={selected.has(e.id)} onCheckedChange={() => onToggle(e.id)} aria-label={`Incluir ${e.title}`} />
-          <LazyImage src={e.image_url ?? undefined} alt="" className="w-9 h-14 rounded object-cover shrink-0" />
+          <LazyImage src={e.image_url ?? '/placeholder.svg'} alt="" containerClassName="w-9 h-14 rounded shrink-0" className="w-full h-full object-cover" />
           <div className="flex-1 min-w-0"><p className="text-sm font-medium line-clamp-2 break-words">{e.title}</p><Badge variant="outline" className="text-[10px]">{SMART_STATUS_LABELS[e.status] ?? e.status}</Badge></div>
           {dynamic && <Button variant={pinned.has(e.id) ? 'secondary' : 'ghost'} size="icon" className="shrink-0 h-9 w-9" aria-label={`${pinned.has(e.id) ? 'Desafixar' : 'Fixar'} ${e.title}`} title="Fixar na lista" aria-pressed={pinned.has(e.id)} onClick={() => onPin(e.id)}><Pin className="h-4 w-4" /></Button>}
           <Button variant="ghost" size="icon" className="shrink-0 h-9 w-9" aria-label={`Detalhes de ${e.title}`} title="Abrir detalhes" onClick={() => onOpen(e.mal_id)}><Eye className="h-4 w-4" /></Button>

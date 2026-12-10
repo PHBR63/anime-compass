@@ -148,6 +148,13 @@
       "when": 1796905379594,
       "tag": "0020_smart_lists_validation_concurrency_and_rate_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796905706748,
+      "tag": "0021_smart_lists_confirm_membership_and_private_checks",
+      "breakpoints": true
     }
   ]
 }

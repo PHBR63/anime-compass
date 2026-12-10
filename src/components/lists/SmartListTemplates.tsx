@@ -1,3 +1,4 @@
+import { SMART_TEMPLATES } from '@/lib/smartListLogic';
 import { 
   Trophy, Tv, Film, Clock, Star, Sparkles, 
   Pause, Target, CalendarClock, Ban, Play
@@ -30,136 +31,17 @@ export interface SmartListTemplate {
  * Templates pré-configurados para listas inteligentes
  * Organizados por categorias para melhor UX
  */
-export const SMART_LIST_TEMPLATES: SmartListTemplate[] = [
-  // === Categoria: Franquias ===
-  {
-    id: 'completed-franchises',
-    name: 'Franquias Completas',
-    description: 'Séries onde você assistiu todas as temporadas',
-    icon: <Trophy className="h-4 w-4 text-yellow-500" />,
-    category: 'franchise',
-    criteria: {
-      statuses: ['completed'],
-      franchiseMode: 'franchise',
-      franchiseCriteria: 'completed',
-    },
-  },
-  {
-    id: 'binge-watch',
-    name: 'Maratonar',
-    description: 'Franquias com múltiplas temporadas para maratona',
-    icon: <Tv className="h-4 w-4 text-primary" />,
-    category: 'franchise',
-    criteria: {
-      statuses: ['completed'],
-      franchiseMode: 'franchise',
-      franchiseCriteria: 'multi_season',
-    },
-  },
-  {
-    id: 'continue-watching',
-    name: 'Continuar Assistindo',
-    description: 'Franquias que você começou mas não terminou',
-    icon: <Play className="h-4 w-4 text-blue-500" />,
-    category: 'franchise',
-    criteria: {
-      franchiseMode: 'franchise',
-      franchiseCriteria: 'in_progress',
-    },
-  },
-  {
-    id: 'nearly-complete',
-    name: 'Quase Completas',
-    description: 'Franquias com 75%+ de progresso',
-    icon: <Target className="h-4 w-4 text-green-500" />,
-    category: 'franchise',
-    criteria: {
-      franchiseMode: 'franchise',
-      franchiseCriteria: 'nearly_complete',
-    },
-  },
-  
-  // === Categoria: Status ===
-  {
-    id: 'abandoned',
-    name: 'Abandonadas',
-    description: 'Animes pausados ou dropados',
-    icon: <Ban className="h-4 w-4 text-red-500" />,
-    category: 'status',
-    criteria: {
-      statuses: ['paused', 'dropped'],
-    },
-  },
-  {
-    id: 'paused-only',
-    name: 'Em Pausa',
-    description: 'Animes pausados para retomar',
-    icon: <Pause className="h-4 w-4 text-amber-500" />,
-    category: 'status',
-    criteria: {
-      statuses: ['paused'],
-    },
-  },
-  {
-    id: 'finish-soon',
-    name: 'Terminar Logo',
-    description: 'Animes em progresso para finalizar',
-    icon: <CalendarClock className="h-4 w-4 text-emerald-500" />,
-    category: 'status',
-    criteria: {
-      statuses: ['watching'],
-    },
-  },
-  
-  // === Categoria: Avaliações ===
-  {
-    id: 'top-rated',
-    name: 'Melhores Notas',
-    description: 'Franquias com média de nota 4 ou mais',
-    icon: <Star className="h-4 w-4 text-yellow-500" />,
-    category: 'rating',
-    criteria: {
-      minRating: 4,
-      franchiseMode: 'franchise',
-      franchiseCriteria: 'high_rated',
-    },
-  },
-  {
-    id: 'favorites-5-stars',
-    name: 'Favoritos 5 Estrelas',
-    description: 'Seus animes favoritos com nota máxima',
-    icon: <Sparkles className="h-4 w-4 text-pink-500" />,
-    category: 'rating',
-    criteria: {
-      minRating: 5,
-      onlyFavorites: true,
-    },
-  },
-  
-  // === Categoria: Especiais ===
-  {
-    id: 'movie-collection',
-    name: 'Coleção de Filmes',
-    description: 'Todos os filmes de anime que você já viu',
-    icon: <Film className="h-4 w-4 text-purple-500" />,
-    category: 'special',
-    criteria: {
-      statuses: ['completed'],
-      animeTypes: ['movie'],
-    },
-  },
-  {
-    id: 'long-series',
-    name: 'Séries Longas',
-    description: 'Franquias épicas com 50+ episódios',
-    icon: <Clock className="h-4 w-4 text-indigo-500" />,
-    category: 'special',
-    criteria: {
-      franchiseMode: 'franchise',
-      franchiseSize: 'large',
-    },
-  },
-];
+/** Adaptador de compatibilidade: os critérios são definidos somente na biblioteca compartilhada. */
+export const SMART_LIST_TEMPLATES: SmartListTemplate[] = SMART_TEMPLATES.map(t => ({
+  id: t.id, name: t.name, description: t.description,
+  icon: <Sparkles className="h-4 w-4 text-primary" />,
+  category: t.rules.viewMode === 'franchise' ? 'franchise' : t.rules.statuses?.length ? 'status' : t.rules.minRating || t.rules.classification ? 'rating' : 'special',
+  criteria: { ...t.rules, franchiseMode: t.rules.viewMode, statuses: t.rules.statuses,
+    onlyFavorites: t.rules.onlyFavorites, franchiseCriteria: t.rules.franchiseCriteria ?? undefined,
+    franchiseSize: t.rules.franchiseSize ?? undefined,
+    animeTypes: t.rules.formats?.includes('Movie') ? ['movie'] : undefined,
+  } as SmartListTemplate['criteria'],
+}));
 
 /**
  * Obtém templates por categoria

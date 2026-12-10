@@ -40,6 +40,8 @@ import { Input } from '@/components/ui/input';
 import { AnimeGrid } from '@/components/anime/AnimeGrid';
 import { SortableAnimeItem } from './SortableAnimeItem';
 import { SortableAnimeCard } from './SortableAnimeCard';
+import { SmartListEditModal } from './SmartListEditModal';
+import { DynamicMemberGrid } from './DynamicMemberGrid';
 import { EditListModal } from './EditListModal';
 import { AddAnimesToListModal } from './AddAnimesToListModal';
 import { useListItems, useRemoveFromList, useReorderListItems } from '@/hooks/useCustomLists';
@@ -103,6 +105,7 @@ export function ListDetailView({ list, onBack }: ListDetailViewProps) {
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
   const [copied, setCopied] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showRulesModal, setShowRulesModal] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [sortField, setSortField] = useState<SortField>('custom');
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
@@ -110,6 +113,7 @@ export function ListDetailView({ list, onBack }: ListDetailViewProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [activeId, setActiveId] = useState<string | null>(null);
   const { data: items, isLoading } = useListItems(list.id);
+  const dynamic = list.list_mode === 'dynamic';
   const removeFromList = useRemoveFromList();
   const reorderItems = useReorderListItems();
   const haptic = useHapticFeedback();
@@ -340,6 +344,7 @@ export function ListDetailView({ list, onBack }: ListDetailViewProps) {
             {/* Título e badge */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
+                {dynamic && <Badge variant="outline">Dinâmica</Badge>}
                 <h1 className="font-display text-xl sm:text-2xl md:text-3xl font-bold">
                   {list.name}
                 </h1>
@@ -482,13 +487,15 @@ export function ListDetailView({ list, onBack }: ListDetailViewProps) {
                   size="icon"
                   className="h-8 w-8"
                   onClick={() => {
+                    if (dynamic) { setShowRulesModal(true); return; }
                     setViewMode('reorder');
                     // Ao entrar no modo reordenar, voltar para ordem personalizada
                     if (sortField !== 'custom') {
                       setSortField('custom');
                     }
                   }}
-                  title="Modo reordenar"
+                  title={dynamic ? "Converter para fixa" : "Modo reordenar"}
+                  aria-label={dynamic ? "Converter para fixa" : "Modo reordenar"}
                 >
                   <GripVertical className="h-4 w-4" />
                 </Button>
@@ -534,11 +541,12 @@ export function ListDetailView({ list, onBack }: ListDetailViewProps) {
                 </Popover>
               )}
               
-              <Button variant="outline" size="sm" className="h-8" onClick={() => setShowAddModal(true)}>
+              <Button variant="outline" size="sm" className="h-8" onClick={() => dynamic ? setShowRulesModal(true) : setShowAddModal(true)}>
                 <Plus className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">Adicionar</span>
               </Button>
               
+              <Button variant="outline" size="sm" className="h-8" onClick={() => setShowRulesModal(true)}><Filter className="h-4 w-4 mr-1" />Regras</Button>
               <Button variant="outline" size="sm" className="h-8" onClick={() => setShowEditModal(true)}>
                 <Pencil className="h-4 w-4 sm:mr-2" />
                 <span className="hidden sm:inline">Editar</span>
@@ -555,7 +563,7 @@ export function ListDetailView({ list, onBack }: ListDetailViewProps) {
           ))}
         </div>
       ) : entries.length > 0 ? (
-        viewMode === 'grid' ? (
+        dynamic ? <DynamicMemberGrid entries={entries} /> : viewMode === 'grid' ? (
           // Modo Grid com Drag-and-Drop animado
           <motion.div 
             className="space-y-3"
@@ -766,13 +774,14 @@ export function ListDetailView({ list, onBack }: ListDetailViewProps) {
           <p className="text-muted-foreground mb-4">
             Esta lista está vazia
           </p>
-          <Button variant="outline" onClick={() => setShowAddModal(true)}>
+          <Button variant="outline" onClick={() => dynamic ? setShowRulesModal(true) : setShowAddModal(true)}>
             <Plus className="h-4 w-4 mr-2" />
             Adicionar animes
           </Button>
         </div>
       )}
 
+      <SmartListEditModal list={list} open={showRulesModal} onOpenChange={setShowRulesModal} />
       {/* Modal de edição */}
       <EditListModal
         list={list}

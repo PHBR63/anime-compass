@@ -50,6 +50,8 @@ interface ResponsiveModalProps {
   contentClassName?: string;
   /** Desabilitar o efeito de beams no background */
   showBeams?: boolean;
+  /** Desativa rolagem interna quando o conteúdo já possui corpo e rodapé fixos. */
+  scrollable?: boolean;
 }
 
 /**
@@ -92,6 +94,7 @@ export function ResponsiveModal({
   className,
   contentClassName,
   showBeams = false,
+  scrollable = true,
 }: ResponsiveModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -118,14 +121,14 @@ export function ResponsiveModal({
 
         {/* Conteúdo com scroll */}
         <div className={cn(
-          'flex-1 overflow-hidden px-4 sm:px-6',
+          'flex-1 min-h-0 overflow-hidden px-4 sm:px-6',
           contentClassName
         )}>
-          <ScrollArea className="h-full -mx-4 sm:-mx-6 px-4 sm:px-6">
+          {scrollable ? <ScrollArea className="h-full -mx-4 sm:-mx-6 px-4 sm:px-6">
             <div className="pb-4">
               {children}
             </div>
-          </ScrollArea>
+          </ScrollArea> : children}
         </div>
 
         {/* Footer fixo (opcional) */}

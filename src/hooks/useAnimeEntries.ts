@@ -28,6 +28,9 @@ type AnimeStatus = Database['public']['Enums']['anime_status'];
 function sincronizarEmSegundoPlano(queryClient: ReturnType<typeof useQueryClient>) {
   queryClient.invalidateQueries({ queryKey: ['anime-entries'], refetchType: 'none' });
   queryClient.invalidateQueries({ queryKey: ['user-stats'] });
+  // Recalcula integrantes dinâmicos após confirmar a mudança da coleção.
+  queryClient.invalidateQueries({ queryKey: ['list-items'] });
+  queryClient.invalidateQueries({ queryKey: ['public-list'] });
 }
 
 /**
@@ -126,6 +129,7 @@ export function useAddAnimeEntry() {
       
       queryClient.invalidateQueries({ queryKey: ['anime-entries'] });
       queryClient.invalidateQueries({ queryKey: ['user-stats'] });
+      queryClient.invalidateQueries({ queryKey: ['list-items'] });
       if (isOnline) {
         toast.success('Anime adicionado à lista!');
       } else {

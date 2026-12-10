@@ -259,6 +259,31 @@ export type Database = {
           },
         ]
       }
+      anime_franchise_relations: {
+        Row: {
+          checked_at: string
+          mal_id: number
+          related_mal_id: number
+          relation: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string
+          mal_id: number
+          related_mal_id: number
+          relation: string
+          source?: string
+        }
+        Update: {
+          checked_at?: string
+          mal_id?: number
+          related_mal_id?: number
+          relation?: string
+          source?: string
+        }
+        Relationships: []
+      }
       anime_image_url_repair_backup: {
         Row: {
           mal_id: number
@@ -335,6 +360,41 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      anime_relation_checks: {
+        Row: {
+          checked_at: string
+          mal_id: number
+          result: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string
+          mal_id: number
+          result: string
+        }
+        Update: {
+          checked_at?: string
+          mal_id?: number
+          result?: string
+        }
+        Relationships: []
+      }
+      anime_relation_fetch_guard: {
+        Row: {
+          id: boolean
+          lease_until: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          lease_until?: string
+        }
+        Update: {
+          id?: boolean
+          lease_until?: string
+        }
+        Relationships: []
       }
       ann_metadata_audit: {
         Row: {
@@ -656,7 +716,10 @@ export type Database = {
           description: string | null
           id: string
           is_public: boolean | null
+          list_mode: string
           name: string
+          operation_id: string | null
+          smart_revision: number
           updated_at: string
           user_id: string
         }
@@ -667,7 +730,10 @@ export type Database = {
           description?: string | null
           id?: string
           is_public?: boolean | null
+          list_mode?: string
           name: string
+          operation_id?: string | null
+          smart_revision?: number
           updated_at?: string
           user_id: string
         }
@@ -677,7 +743,10 @@ export type Database = {
           description?: string | null
           id?: string
           is_public?: boolean | null
+          list_mode?: string
           name?: string
+          operation_id?: string | null
+          smart_revision?: number
           updated_at?: string
           user_id?: string
         }
@@ -1449,6 +1518,46 @@ export type Database = {
           },
         ]
       }
+      smart_list_configs: {
+        Row: {
+          exclusions: string[]
+          list_id: string
+          pinned: string[]
+          rules: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          exclusions?: string[]
+          list_id: string
+          pinned?: string[]
+          rules: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          exclusions?: string[]
+          list_id?: string
+          pinned?: string[]
+          rules?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "smart_list_configs_list_id_fkey"
+            columns: ["list_id"]
+            isOneToOne: true
+            referencedRelation: "custom_lists"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "smart_list_configs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sync_state: {
         Row: {
           created_at: string
@@ -1823,6 +1932,10 @@ export type Database = {
         Args: { p_user_id: string }
         Returns: undefined
       }
+      claim_anime_relation_fetch: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       discover_catalog: {
         Args: {
           p: Json
@@ -1977,6 +2090,16 @@ export type Database = {
         }
         Returns: string
       }
+      preview_smart_list: {
+        Args: {
+          p_exclusions?: string[]
+          p_list_id: string
+          p_mode: string
+          p_pinned?: string[]
+          p_rules: Json
+        }
+        Returns: Json
+      }
       register_system_test: {
         Args: {
           p_category: string
@@ -1989,10 +2112,95 @@ export type Database = {
         }
         Returns: string
       }
+      resolve_list_items: { Args: { p_list_id: string }; Returns: Json }
+      save_smart_list: {
+        Args: {
+          p_confirm_empty?: boolean
+          p_entry_ids: string[]
+          p_exclusions?: string[]
+          p_list_id?: string
+          p_mode: string
+          p_name: string
+          p_operation_id: string
+          p_pinned?: string[]
+          p_public: boolean
+          p_revision?: number
+          p_rules: Json
+        }
+        Returns: {
+          cover_url: string | null
+          created_at: string
+          description: string | null
+          id: string
+          is_public: boolean | null
+          list_mode: string
+          name: string
+          operation_id: string | null
+          smart_revision: number
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "custom_lists"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_kitsu_link: {
         Args: { p_kitsu_id: number; p_mal_id: number; p_status: string }
         Returns: undefined
       }
+      smart_base_title: { Args: { t: string }; Returns: string }
+      smart_compute_candidates: {
+        Args: { owner_id: string; r: Json }
+        Returns: {
+          completed_at: string | null
+          created_at: string
+          episodes_watched: number | null
+          id: string
+          image_url: string | null
+          is_archived: boolean | null
+          is_favorite: boolean | null
+          mal_id: number
+          notes: string | null
+          notes_has_spoilers: boolean | null
+          rating: number | null
+          started_at: string | null
+          status: Database["public"]["Enums"]["anime_status"]
+          title: string
+          total_episodes: number | null
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "anime_entries"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      smart_dynamic_items: { Args: { p_list_id: string }; Returns: Json }
+      smart_entry_matches: {
+        Args: {
+          c: Omit<
+            Database["public"]["Tables"]["anime_catalog"]["Row"],
+            Database["public"]["Tables"]["anime_catalog"]["ComputedFields"]
+          >
+          e: Omit<
+            Database["public"]["Tables"]["anime_entries"]["Row"],
+            Database["public"]["Tables"]["anime_entries"]["ComputedFields"]
+          >
+          r: Json
+        }
+        Returns: boolean
+      }
+      smart_franchise_key: {
+        Args: { m: number; r: Json; t: string }
+        Returns: string
+      }
+      smart_normalize_title: { Args: { t: string }; Returns: string }
+      validate_smart_rules: { Args: { r: Json }; Returns: undefined }
     }
     Enums: {
       anime_status:

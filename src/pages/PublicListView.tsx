@@ -1,5 +1,6 @@
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Globe, User, Calendar } from 'lucide-react';
+import { resolveListItems } from '@/hooks/useSmartLists';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -62,60 +63,8 @@ export default function PublicListView() {
         ? ownerInfo[0] 
         : { display_name: 'Usuário', username: null };
 
-      // Passo 3: Tentar buscar itens com JOIN
-      const { data: itemsWithJoin, error: joinError } = await supabase
-        .from('list_items')
-        .select('*, anime_entry:anime_entries(*)')
-        .eq('list_id', listId)
-        .order('position', { ascending: true });
-
-      // Se o JOIN funcionar, retorna direto
-      if (!joinError && itemsWithJoin) {
-        return { list, items: itemsWithJoin, owner: ownerData };
-      }
-
-      // Passo 4: Fallback - consultas separadas
-      console.warn('JOIN falhou, usando fallback com consultas separadas:', joinError);
-      
-      // Buscar apenas IDs dos itens
-      const { data: itemIds, error: itemsError } = await supabase
-        .from('list_items')
-        .select('id, anime_entry_id, position')
-        .eq('list_id', listId)
-        .order('position', { ascending: true });
-
-      if (itemsError) {
-        console.error('Erro ao buscar itens:', itemsError);
-        throw itemsError;
-      }
-
-      if (!itemIds || itemIds.length === 0) {
-        return { list, items: [], owner: ownerData };
-      }
-
-      // Buscar anime_entries separadamente
-      const entryIds = itemIds.map(i => i.anime_entry_id);
-      const { data: entries, error: entriesError } = await supabase
-        .from('anime_entries')
-        .select('*')
-        .in('id', entryIds);
-
-      if (entriesError) {
-        console.warn('Não foi possível carregar detalhes dos animes:', entriesError);
-        // Retorna itens sem detalhes dos animes
-        return {
-          list,
-          items: itemIds.map(item => ({ ...item, anime_entry: null })),
-          owner: ownerData
-        };
-      }
-
-      // Combinar items com entries
-      const items = itemIds.map(item => ({
-        ...item,
-        anime_entry: entries?.find(e => e.id === item.anime_entry_id) || null
-      }));
-
+      // Usa a mesma composição do proprietário sem revelar regras privadas.
+      const items = await resolveListItems(listId);
       return { list, items, owner: ownerData };
     },
     enabled: !!listId,
@@ -223,6 +172,7 @@ export default function PublicListView() {
                   </Badge>
                 </div>
 
+                {list.list_mode === 'dynamic' && <Badge variant="outline">Dinâmica</Badge>}
                 {list.description && (
                   <p className="text-muted-foreground mt-2 max-w-2xl">
                     {list.description}

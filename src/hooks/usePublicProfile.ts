@@ -1,3 +1,4 @@
+import { resolveListItems } from './useSmartLists';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database } from '@/integrations/supabase/types';
@@ -117,10 +118,7 @@ export function usePublicProfileByUsername(username: string) {
       // Contar itens de cada lista
       const publicLists = await Promise.all(
         (lists || []).map(async (list) => {
-          const { count } = await supabase
-            .from('list_items')
-            .select('*', { count: 'exact', head: true })
-            .eq('list_id', list.id);
+          const count = (await resolveListItems(list.id)).length;
 
           return {
             ...list,
@@ -227,10 +225,7 @@ export function usePublicProfileById(userId: string) {
       // Contar itens de cada lista
       const publicLists = await Promise.all(
         (lists || []).map(async (list) => {
-          const { count } = await supabase
-            .from('list_items')
-            .select('*', { count: 'exact', head: true })
-            .eq('list_id', list.id);
+          const count = (await resolveListItems(list.id)).length;
 
           return {
             ...list,

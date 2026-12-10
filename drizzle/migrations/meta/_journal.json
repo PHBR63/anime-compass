@@ -134,6 +134,20 @@
       "when": 1796821970719,
       "tag": "0018_tighten_reviews_reactions_error_logs",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796905114932,
+      "tag": "0019_smart_lists_atomic_dynamic_and_relations",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796905379594,
+      "tag": "0020_smart_lists_validation_concurrency_and_rate_guard",
+      "breakpoints": true
     }
   ]
 }

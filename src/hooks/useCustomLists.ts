@@ -2,8 +2,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
+import { resolveListItems } from './useSmartLists';
 
 export interface CustomList {
+  list_mode?: 'fixed' | 'dynamic';
+  smart_revision?: number;
   id: string;
   name: string;
   description: string | null;
@@ -70,19 +73,12 @@ export function useListItems(listId: string | null) {
     queryFn: async () => {
       if (!listId) return [];
 
-      const { data, error } = await supabase
-        .from('list_items')
-        .select(`
-          *,
-          anime_entry:anime_entries(*)
-        `)
-        .eq('list_id', listId)
-        .order('position', { ascending: true });
-
-      if (error) throw error;
-      return data;
+      // Uma composição única atende lista fixa e dinâmica com a mesma privacidade.
+      return resolveListItems(listId);
     },
     enabled: !!listId,
+    staleTime: 15000,
+    refetchOnWindowFocus: 'always',
   });
 }
 
@@ -246,13 +242,7 @@ export function useListItemCount(listId: string) {
   return useQuery({
     queryKey: ['list-item-count', listId],
     queryFn: async () => {
-      const { count, error } = await supabase
-        .from('list_items')
-        .select('*', { count: 'exact', head: true })
-        .eq('list_id', listId);
-
-      if (error) throw error;
-      return count ?? 0;
+      return (await resolveListItems(listId)).length;
     },
     enabled: !!listId,
   });

@@ -239,13 +239,13 @@ export function ListCard({ list, onClick }: ListCardProps) {
               <Button
                 variant="ghost"
                 size="icon"
-                className="absolute top-2 right-2 h-8 w-8 bg-background/80 backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                className="absolute top-2 right-2 h-8 w-8 bg-background/80 backdrop-blur-sm sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition-opacity z-10"
               >
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="bg-popover">
-              <DropdownMenuItem>
+              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onClick?.(); }}>
                 <Pencil className="h-4 w-4 mr-2" />
                 Editar
               </DropdownMenuItem>
@@ -266,6 +266,7 @@ export function ListCard({ list, onClick }: ListCardProps) {
         {/* Info */}
         <div className="p-3 space-y-1">
           <h3 className="font-semibold text-sm truncate">{list.name}</h3>
+          {list.list_mode === 'dynamic' && <Badge variant="outline" className="text-[10px]">Dinâmica</Badge>}
           {list.description && (
             <p className="text-xs text-muted-foreground line-clamp-1">
               {list.description}

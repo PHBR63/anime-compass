@@ -8,6 +8,7 @@ import { ListCard } from './ListCard';
 import { CreateListModal } from './CreateListModal';
 import { ListDetailView } from './ListDetailView';
 import { useCustomLists } from '@/hooks/useCustomLists';
+import { useSmartListInvalidation } from '@/hooks/useSmartLists';
 import type { CustomList } from '@/hooks/useCustomLists';
 
 /**
@@ -20,6 +21,7 @@ export function ListsSection() {
   const [selectedList, setSelectedList] = useState<CustomList | null>(null);
 
   const { data: lists, isLoading } = useCustomLists();
+  useSmartListInvalidation();
 
   // Abrir automaticamente uma lista quando vier de outra tela (ex: card do chat)
   useEffect(() => {
@@ -42,7 +44,7 @@ export function ListsSection() {
   if (selectedList) {
     return (
       <ListDetailView 
-        list={selectedList} 
+        list={lists?.find(l => l.id === selectedList.id) ?? selectedList} 
         onBack={() => setSelectedList(null)} 
       />
     );

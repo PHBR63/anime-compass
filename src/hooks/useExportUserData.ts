@@ -1,3 +1,4 @@
+import { resolveListItems } from './useSmartLists';
 import { useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -171,6 +172,8 @@ export function useExportUserData() {
         .order('created_at', { ascending: false });
 
       if (listsError) throw listsError;
+      // Exporta também os integrantes atuais das listas dinâmicas.
+      const resolvedLists = await Promise.all((customLists ?? []).map(async list => ({ ...list, list_items: await resolveListItems(list.id) })));
 
       // Buscar reviews
       const { data: reviews, error: reviewsError } = await supabase
@@ -217,7 +220,7 @@ export function useExportUserData() {
           createdAt: entry.created_at,
           updatedAt: entry.updated_at,
         })),
-        customLists: (customLists || []).map(list => ({
+        customLists: resolvedLists.map(list => ({
           name: list.name,
           description: list.description,
           isPublic: list.is_public,
